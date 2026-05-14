@@ -3,8 +3,8 @@
 # Install/upgrade Humanize skills for Kimi and/or Codex.
 #
 # What this does:
-# 1) Sync skills/{humanize,humanize-gen-plan,humanize-rlcr} to target skills dir(s)
-# 2) Copy runtime dependencies into <skills-dir>/humanize/{scripts,hooks,prompt-template}
+# 1) Sync skills/{humanize,humanize-gen-plan,humanize-refine-plan,humanize-rlcr,humanize-kernel-rlcr} to target skills dir(s)
+# 2) Copy runtime dependencies into <skills-dir>/humanize/{scripts,hooks,prompt-template,references}
 # 3) Hydrate SKILL.md command paths with concrete runtime root paths
 #
 # Usage:
@@ -41,6 +41,7 @@ SKILL_NAMES=(
     "humanize-gen-plan"
     "humanize-refine-plan"
     "humanize-rlcr"
+    "humanize-kernel-rlcr"
 )
 
 usage() {
@@ -82,6 +83,7 @@ validate_repo() {
     [[ -d "$RUNTIME_SOURCE_ROOT/templates" ]] || die "templates directory not found under runtime source root: $RUNTIME_SOURCE_ROOT"
     [[ -d "$RUNTIME_SOURCE_ROOT/config" ]] || die "config directory not found under runtime source root: $RUNTIME_SOURCE_ROOT"
     [[ -d "$RUNTIME_SOURCE_ROOT/agents" ]] || die "agents directory not found under runtime source root: $RUNTIME_SOURCE_ROOT"
+    [[ -d "$RUNTIME_SOURCE_ROOT/references" ]] || die "references directory not found under runtime source root: $RUNTIME_SOURCE_ROOT"
     for skill in "${SKILL_NAMES[@]}"; do
         [[ -f "$SKILLS_SOURCE_ROOT/$skill/SKILL.md" ]] || die "missing $SKILLS_SOURCE_ROOT/$skill/SKILL.md"
     done
@@ -105,9 +107,10 @@ resolve_source_layout() {
     #   <skills-dir>/humanize/scripts/install-skill.sh
     #   <skills-dir>/humanize-gen-plan/SKILL.md
     #   <skills-dir>/humanize-rlcr/SKILL.md
+    #   <skills-dir>/humanize-kernel-rlcr/SKILL.md
     if [[ -d "$runtime_root/scripts" ]] && [[ -d "$runtime_root/hooks" ]] && [[ -d "$runtime_root/prompt-template" ]]; then
         skills_root="$(cd "$runtime_root/.." && pwd)"
-        if [[ -f "$skills_root/humanize/SKILL.md" ]] && [[ -f "$skills_root/humanize-gen-plan/SKILL.md" ]] && [[ -f "$skills_root/humanize-refine-plan/SKILL.md" ]] && [[ -f "$skills_root/humanize-rlcr/SKILL.md" ]]; then
+        if [[ -f "$skills_root/humanize/SKILL.md" ]] && [[ -f "$skills_root/humanize-gen-plan/SKILL.md" ]] && [[ -f "$skills_root/humanize-refine-plan/SKILL.md" ]] && [[ -f "$skills_root/humanize-rlcr/SKILL.md" ]] && [[ -f "$skills_root/humanize-kernel-rlcr/SKILL.md" ]]; then
             SKILLS_SOURCE_ROOT="$skills_root"
             RUNTIME_SOURCE_ROOT="$runtime_root"
             return 0
@@ -159,7 +162,7 @@ install_runtime_bundle() {
 
     log "syncing runtime bundle into: $runtime_root"
 
-    for component in scripts hooks prompt-template templates config agents; do
+    for component in scripts hooks prompt-template templates config agents references; do
         sync_dir "$RUNTIME_SOURCE_ROOT/$component" "$runtime_root/$component"
     done
 }

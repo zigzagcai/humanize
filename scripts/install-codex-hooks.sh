@@ -23,7 +23,7 @@ Usage:
 Options:
   --codex-config-dir PATH  Codex config dir (default: ${CODEX_HOME:-~/.codex})
   --runtime-root PATH      Installed Humanize runtime root (default: <codex-config-dir>/skills/humanize)
-  --skip-enable-feature    Do not run `codex features enable codex_hooks`
+  --skip-enable-feature    Do not enable the Codex hooks feature automatically
   --dry-run                Print actions without writing
   -h, --help               Show help
 EOF
@@ -77,8 +77,10 @@ require_codex_hooks_support() {
         die "Codex CLI with native hooks support is required. Install Codex 0.114.0+ first."
     fi
 
-    if ! codex features list 2>/dev/null | grep -qE '^codex_hooks[[:space:]]'; then
-        die "Installed Codex CLI does not expose the codex_hooks feature. Humanize Codex install requires Codex 0.114.0+."
+    local features
+    features="$(codex features list 2>/dev/null || true)"
+    if ! grep -qE '^(hooks|codex_hooks)[[:space:]]' <<<"$features"; then
+        die "Installed Codex CLI does not expose the hooks/codex_hooks feature. Humanize Codex install requires Codex 0.114.0+."
     fi
 }
 
@@ -177,10 +179,26 @@ enable_feature() {
 
     [[ "$ENABLE_FEATURE" == "true" ]] || return 0
 
-    if CODEX_HOME="$config_dir" codex features enable codex_hooks >/dev/null 2>&1; then
-        log "enabled codex_hooks feature in $config_dir/config.toml"
+    local features
+    local feature_name
+    features="$(codex features list 2>/dev/null || true)"
+    if grep -qE '^hooks[[:space:]]' <<<"$features"; then
+        feature_name="hooks"
+    elif grep -qE '^codex_hooks[[:space:]]' <<<"$features"; then
+        feature_name="codex_hooks"
     else
-        die "failed to enable codex_hooks feature automatically in $config_dir/config.toml"
+        die "Installed Codex CLI does not expose the hooks/codex_hooks feature."
+    fi
+
+    if grep -qE "^${feature_name}[[:space:]].*[[:space:]]true$" <<<"$features"; then
+        log "$feature_name feature already enabled in Codex"
+        return 0
+    fi
+
+    if CODEX_HOME="$config_dir" codex features enable "$feature_name" >/dev/null 2>&1; then
+        log "enabled $feature_name feature in $config_dir/config.toml"
+    else
+        die "failed to enable $feature_name feature automatically in $config_dir/config.toml"
     fi
 }
 
@@ -193,7 +211,7 @@ require_codex_hooks_support
 if [[ "$DRY_RUN" == "true" ]]; then
     log "DRY-RUN merge $HOOKS_TEMPLATE -> $HOOKS_FILE"
     if [[ "$ENABLE_FEATURE" == "true" ]]; then
-        log "DRY-RUN enable codex_hooks feature in $CODEX_CONFIG_DIR/config.toml"
+        log "DRY-RUN enable Codex hooks feature in $CODEX_CONFIG_DIR/config.toml"
     fi
     exit 0
 fi
