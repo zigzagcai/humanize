@@ -14,6 +14,13 @@
 
 set -euo pipefail
 
+# Nested Codex reviewer calls should be allowed to exit without invoking the
+# Humanize stop gate again. The parent hook sets this for its own codex exec and
+# codex review subprocesses as a hard recursion guard.
+if [[ "${HUMANIZE_DISABLE_STOP_HOOK:-}" == "1" || "${HUMANIZE_DISABLE_STOP_HOOK:-}" == "true" ]]; then
+    exit 0
+fi
+
 # ========================================
 # Default Configuration
 # ========================================
@@ -1189,17 +1196,31 @@ mkdir -p "$CACHE_DIR"
 # portable-timeout.sh already sourced above
 
 # Disable native hooks for nested Codex reviewer calls to prevent Stop-hook recursion.
-# Probe whether the installed Codex CLI supports --disable; cache the result per loop
-# so older builds do not fail with an unknown-argument error.
+# Probe whether the installed Codex CLI supports --disable and which feature name it
+# exposes. New Codex builds use "hooks"; older builds used "codex_hooks".
 CODEX_DISABLE_HOOKS_ARGS=()
-_CODEX_FEATURE_CACHE="$CACHE_DIR/.codex-disable-hooks-supported"
+_CODEX_FEATURE_CACHE="$CACHE_DIR/.codex-disable-hooks-feature"
+_CODEX_DISABLE_FEATURE=""
 if [[ -f "$_CODEX_FEATURE_CACHE" ]]; then
-    [[ "$(cat "$_CODEX_FEATURE_CACHE")" == "yes" ]] && CODEX_DISABLE_HOOKS_ARGS=(--disable codex_hooks)
+    _CODEX_DISABLE_FEATURE="$(cat "$_CODEX_FEATURE_CACHE" 2>/dev/null || true)"
 elif codex --help 2>&1 | grep -q -- '--disable'; then
-    CODEX_DISABLE_HOOKS_ARGS=(--disable codex_hooks)
-    echo "yes" > "$_CODEX_FEATURE_CACHE" 2>/dev/null
+    _CODEX_FEATURE_LIST="$(codex features list 2>/dev/null || true)"
+    if grep -qE '^hooks[[:space:]]' <<<"$_CODEX_FEATURE_LIST"; then
+        _CODEX_DISABLE_FEATURE="hooks"
+    elif grep -qE '^codex_hooks[[:space:]]' <<<"$_CODEX_FEATURE_LIST"; then
+        _CODEX_DISABLE_FEATURE="codex_hooks"
+    else
+        # Older builds with --disable may not expose `features list`; keep the
+        # legacy feature name as the best available fallback.
+        _CODEX_DISABLE_FEATURE="codex_hooks"
+    fi
+    echo "$_CODEX_DISABLE_FEATURE" > "$_CODEX_FEATURE_CACHE" 2>/dev/null
 else
-    echo "no" > "$_CODEX_FEATURE_CACHE" 2>/dev/null
+    _CODEX_DISABLE_FEATURE="none"
+    echo "$_CODEX_DISABLE_FEATURE" > "$_CODEX_FEATURE_CACHE" 2>/dev/null
+fi
+if [[ -n "$_CODEX_DISABLE_FEATURE" && "$_CODEX_DISABLE_FEATURE" != "none" ]]; then
+    CODEX_DISABLE_HOOKS_ARGS=(--disable "$_CODEX_DISABLE_FEATURE")
 fi
 
 # Build command arguments for summary review (codex exec)
@@ -1285,7 +1306,7 @@ Provider: codex
     echo "Running codex review with timeout ${CODEX_TIMEOUT}s in $PROJECT_ROOT (base: $review_base)..." >&2
 
     CODEX_REVIEW_EXIT_CODE=0
-    (cd "$PROJECT_ROOT" && run_with_timeout "$CODEX_TIMEOUT" codex review "${CODEX_DISABLE_HOOKS_ARGS[@]}" --base "$review_base" "${CODEX_REVIEW_ARGS[@]}") \
+    (cd "$PROJECT_ROOT" && HUMANIZE_DISABLE_STOP_HOOK=1 run_with_timeout "$CODEX_TIMEOUT" codex review "${CODEX_DISABLE_HOOKS_ARGS[@]}" --base "$review_base" "${CODEX_REVIEW_ARGS[@]}") \
         > "$CODEX_REVIEW_LOG_FILE" 2>&1 || CODEX_REVIEW_EXIT_CODE=$?
 
     echo "Code review exit code: $CODEX_REVIEW_EXIT_CODE" >&2
@@ -1714,7 +1735,7 @@ echo "Codex command saved to: $CODEX_CMD_FILE" >&2
 echo "Running summary review with timeout ${CODEX_TIMEOUT}s..." >&2
 
 CODEX_EXIT_CODE=0
-printf '%s' "$CODEX_PROMPT_CONTENT" | run_with_timeout "$CODEX_TIMEOUT" codex exec "${CODEX_DISABLE_HOOKS_ARGS[@]}" "${CODEX_EXEC_ARGS[@]}" - \
+printf '%s' "$CODEX_PROMPT_CONTENT" | HUMANIZE_DISABLE_STOP_HOOK=1 run_with_timeout "$CODEX_TIMEOUT" codex exec "${CODEX_DISABLE_HOOKS_ARGS[@]}" "${CODEX_EXEC_ARGS[@]}" - \
     > "$CODEX_STDOUT_FILE" 2> "$CODEX_STDERR_FILE" || CODEX_EXIT_CODE=$?
 
 echo "Codex exit code: $CODEX_EXIT_CODE" >&2

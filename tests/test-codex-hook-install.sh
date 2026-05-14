@@ -10,6 +10,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 source "$SCRIPT_DIR/test-helpers.sh"
 
 INSTALL_SCRIPT="$PROJECT_ROOT/scripts/install-skill.sh"
+HOOK_INSTALL_SCRIPT="$PROJECT_ROOT/scripts/install-codex-hooks.sh"
 
 echo "=========================================="
 echo "Codex Hook Install Tests"
@@ -297,6 +298,46 @@ if [[ "$(wc -l < "$FEATURE_LOG" | tr -d ' ')" == "2" ]]; then
     pass "Codex feature enable runs on each Codex install/update"
 else
     fail "Codex feature enable runs on each Codex install/update" "2 log entries" "$(cat "$FEATURE_LOG")"
+fi
+
+HOOKS_ONLY_BIN="$TEST_DIR/bin-hooks-only"
+HOOKS_ONLY_HOME="$TEST_DIR/codex-home-hooks-only"
+mkdir -p "$HOOKS_ONLY_BIN" "$HOOKS_ONLY_HOME"
+
+cat > "$HOOKS_ONLY_BIN/codex" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "${1:-}" == "features" && "${2:-}" == "list" ]]; then
+    cat <<'LIST'
+hooks                            stable             false
+LIST
+    exit 0
+fi
+
+if [[ "${1:-}" == "features" && "${2:-}" == "enable" && "${3:-}" == "hooks" ]]; then
+    mkdir -p "${CODEX_HOME:?}"
+    : > "${CODEX_HOME}/.hooks-enabled"
+    exit 0
+fi
+
+echo "unexpected fake codex invocation: $*" >&2
+exit 1
+EOF
+chmod +x "$HOOKS_ONLY_BIN/codex"
+
+PATH="$HOOKS_ONLY_BIN:$PATH" \
+    "$HOOK_INSTALL_SCRIPT" \
+    --codex-config-dir "$HOOKS_ONLY_HOME" \
+    --runtime-root "$CODEX_HOME_DIR/skills/humanize" \
+    > "$TEST_DIR/install-hooks-only.log" 2>&1
+
+if [[ -f "$HOOKS_ONLY_HOME/.hooks-enabled" ]]; then
+    pass "Codex hook installer enables hooks feature on current Codex builds"
+else
+    fail "Codex hook installer enables hooks feature on current Codex builds" \
+        ".hooks-enabled marker exists" \
+        "$(cat "$TEST_DIR/install-hooks-only.log" 2>/dev/null || echo missing log)"
 fi
 
 UNSUPPORTED_BIN="$TEST_DIR/bin-unsupported"
