@@ -127,6 +127,18 @@ else
     fail "Codex install keeps humanize-rlcr entrypoint skill" "skills/humanize-rlcr/SKILL.md exists" "missing"
 fi
 
+if [[ -f "$CODEX_HOME_DIR/skills/humanize-kernel-rlcr/SKILL.md" ]]; then
+    pass "Codex install keeps humanize-kernel-rlcr entrypoint skill"
+else
+    fail "Codex install keeps humanize-kernel-rlcr entrypoint skill" "skills/humanize-kernel-rlcr/SKILL.md exists" "missing"
+fi
+
+if [[ -f "$CODEX_HOME_DIR/skills/humanize/references/kernel-pilot/profile-evidence.md" ]]; then
+    pass "Codex install syncs KernelPilot profile evidence references"
+else
+    fail "Codex install syncs KernelPilot profile evidence references" "profile-evidence.md exists" "missing"
+fi
+
 if [[ -f "$HOOKS_FILE" ]]; then
     pass "Codex install writes hooks.json"
 else

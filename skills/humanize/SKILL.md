@@ -56,6 +56,13 @@ Transforms a rough draft document into a structured implementation plan with:
 - Feasibility hints and conceptual approach
 - Dependencies and milestone sequencing
 
+### 3. Kernel RLCR - End-to-End GPU Kernel Optimization
+
+Use `humanize-kernel-rlcr` when a Codex user wants one prompt to generate and
+refine a kernel optimization plan, start RLCR, and keep KernelPilot knowledge,
+Nsight Compute profile evidence, and plateau research ledgers active throughout
+the loop.
+
 ## Commands Reference
 
 ### Start RLCR Loop
@@ -85,6 +92,7 @@ After each round, write the required summary and stop/exit normally. Humanize's 
 - `--yolo` - Skip Plan Understanding Quiz and enable --claude-answer-codex
 - `--skip-quiz` - Skip the Plan Understanding Quiz only
 - `--privacy` - Disable methodology analysis at loop exit (default: analysis enabled)
+- `--kernel-pilot` - Enable KernelPilot knowledge, NCU profile evidence, and plateau research rules
 
 ### Cancel RLCR Loop
 

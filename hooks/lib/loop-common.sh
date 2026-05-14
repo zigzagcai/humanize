@@ -42,6 +42,9 @@ readonly FIELD_PRIVACY_MODE="privacy_mode"
 readonly FIELD_MAINLINE_STALL_COUNT="mainline_stall_count"
 readonly FIELD_LAST_MAINLINE_VERDICT="last_mainline_verdict"
 readonly FIELD_DRIFT_STATUS="drift_status"
+readonly FIELD_KERNEL_PILOT_MODE="kernel_pilot_mode"
+readonly FIELD_KERNEL_PILOT_KNOWLEDGE_ROOT="kernel_pilot_knowledge_root"
+readonly FIELD_KERNEL_PILOT_RESEARCH_LEDGER="kernel_pilot_research_ledger"
 
 readonly MAINLINE_VERDICT_ADVANCED="advanced"
 readonly MAINLINE_VERDICT_STALLED="stalled"
@@ -466,6 +469,9 @@ _parse_state_fields() {
     STATE_MAINLINE_STALL_COUNT=$(echo "$STATE_FRONTMATTER" | grep "^${FIELD_MAINLINE_STALL_COUNT}:" | sed "s/${FIELD_MAINLINE_STALL_COUNT}: *//" | tr -d ' ' || true)
     STATE_LAST_MAINLINE_VERDICT=$(echo "$STATE_FRONTMATTER" | grep "^${FIELD_LAST_MAINLINE_VERDICT}:" | sed "s/${FIELD_LAST_MAINLINE_VERDICT}: *//" | tr -d ' ' || true)
     STATE_DRIFT_STATUS=$(echo "$STATE_FRONTMATTER" | grep "^${FIELD_DRIFT_STATUS}:" | sed "s/${FIELD_DRIFT_STATUS}: *//" | tr -d ' ' || true)
+    STATE_KERNEL_PILOT_MODE=$(echo "$STATE_FRONTMATTER" | grep "^${FIELD_KERNEL_PILOT_MODE}:" | sed "s/${FIELD_KERNEL_PILOT_MODE}: *//" | tr -d ' ' || true)
+    STATE_KERNEL_PILOT_KNOWLEDGE_ROOT=$(echo "$STATE_FRONTMATTER" | grep "^${FIELD_KERNEL_PILOT_KNOWLEDGE_ROOT}:" | sed "s/${FIELD_KERNEL_PILOT_KNOWLEDGE_ROOT}: *//; s/^\"//; s/\"\$//" || true)
+    STATE_KERNEL_PILOT_RESEARCH_LEDGER=$(echo "$STATE_FRONTMATTER" | grep "^${FIELD_KERNEL_PILOT_RESEARCH_LEDGER}:" | sed "s/${FIELD_KERNEL_PILOT_RESEARCH_LEDGER}: *//; s/^\"//; s/\"\$//" || true)
 }
 
 # Parse state file frontmatter and set variables (tolerant mode with defaults)
@@ -489,6 +495,9 @@ _parse_state_fields() {
 #   STATE_MAINLINE_STALL_COUNT - consecutive stalled/regressed implementation rounds
 #   STATE_LAST_MAINLINE_VERDICT - advanced/stalled/regressed/unknown
 #   STATE_DRIFT_STATUS - normal/replan_required
+#   STATE_KERNEL_PILOT_MODE - "true" or "false"
+#   STATE_KERNEL_PILOT_KNOWLEDGE_ROOT - bundled kernel knowledge directory
+#   STATE_KERNEL_PILOT_RESEARCH_LEDGER - research ledger path
 # Returns: 0 on success, 1 if file not found
 # Note: For strict validation, use parse_state_file_strict() instead
 parse_state_file() {
@@ -516,6 +525,9 @@ parse_state_file() {
     STATE_MAINLINE_STALL_COUNT="${STATE_MAINLINE_STALL_COUNT:-0}"
     STATE_LAST_MAINLINE_VERDICT="${STATE_LAST_MAINLINE_VERDICT:-$MAINLINE_VERDICT_UNKNOWN}"
     STATE_DRIFT_STATUS="${STATE_DRIFT_STATUS:-$DRIFT_STATUS_NORMAL}"
+    STATE_KERNEL_PILOT_MODE="${STATE_KERNEL_PILOT_MODE:-false}"
+    STATE_KERNEL_PILOT_KNOWLEDGE_ROOT="${STATE_KERNEL_PILOT_KNOWLEDGE_ROOT:-}"
+    STATE_KERNEL_PILOT_RESEARCH_LEDGER="${STATE_KERNEL_PILOT_RESEARCH_LEDGER:-}"
     # STATE_REVIEW_STARTED left as-is (empty if missing, to allow schema validation)
 
     return 0
@@ -595,6 +607,9 @@ parse_state_file_strict() {
     STATE_MAINLINE_STALL_COUNT="${STATE_MAINLINE_STALL_COUNT:-0}"
     STATE_LAST_MAINLINE_VERDICT="${STATE_LAST_MAINLINE_VERDICT:-$MAINLINE_VERDICT_UNKNOWN}"
     STATE_DRIFT_STATUS="${STATE_DRIFT_STATUS:-$DRIFT_STATUS_NORMAL}"
+    STATE_KERNEL_PILOT_MODE="${STATE_KERNEL_PILOT_MODE:-false}"
+    STATE_KERNEL_PILOT_KNOWLEDGE_ROOT="${STATE_KERNEL_PILOT_KNOWLEDGE_ROOT:-}"
+    STATE_KERNEL_PILOT_RESEARCH_LEDGER="${STATE_KERNEL_PILOT_RESEARCH_LEDGER:-}"
 
     return 0
 }

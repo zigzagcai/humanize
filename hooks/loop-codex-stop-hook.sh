@@ -169,6 +169,16 @@ fi
 MAINLINE_STALL_COUNT="${STATE_MAINLINE_STALL_COUNT:-0}"
 LAST_MAINLINE_VERDICT="${STATE_LAST_MAINLINE_VERDICT:-$MAINLINE_VERDICT_UNKNOWN}"
 DRIFT_STATUS="${STATE_DRIFT_STATUS:-$DRIFT_STATUS_NORMAL}"
+KERNEL_PILOT_MODE="${STATE_KERNEL_PILOT_MODE:-false}"
+KERNEL_PILOT_KNOWLEDGE_ROOT="${STATE_KERNEL_PILOT_KNOWLEDGE_ROOT:-}"
+KERNEL_PILOT_RESEARCH_LEDGER="${STATE_KERNEL_PILOT_RESEARCH_LEDGER:-docs/kernelpilot-research-ledger.md}"
+case "$(printf '%s' "$KERNEL_PILOT_MODE" | tr '[:upper:]' '[:lower:]')" in
+    1|yes|true|on) KERNEL_PILOT_MODE="true" ;;
+    *) KERNEL_PILOT_MODE="false" ;;
+esac
+if [[ "$KERNEL_PILOT_MODE" == "true" && -z "$KERNEL_PILOT_KNOWLEDGE_ROOT" ]]; then
+    KERNEL_PILOT_KNOWLEDGE_ROOT="$PLUGIN_ROOT/references/kernel-pilot"
+fi
 # Re-validate Codex Model and Effort for YAML safety (in case state.md was manually edited)
 # Use same validation patterns as setup-rlcr-loop.sh
 if [[ ! "$CODEX_EXEC_MODEL" =~ ^[a-zA-Z0-9._-]+$ ]]; then
@@ -1122,6 +1132,18 @@ else
         "PREV_ROUND=$PREV_ROUND" \
         "PREV_PREV_ROUND=$PREV_PREV_ROUND" \
         "REVIEW_RESULT_FILE=$REVIEW_RESULT_FILE" > "$REVIEW_PROMPT_FILE"
+fi
+
+if [[ "$KERNEL_PILOT_MODE" == "true" ]]; then
+    KERNEL_REVIEW_FALLBACK="## KernelPilot Review Checks
+
+KernelPilot mode is enabled. Verify knowledge use, NCU profile evidence,
+plateau research, source provenance, do-not-reread keys, and native CUDA
+candidate rules before marking the round complete."
+    echo "" >> "$REVIEW_PROMPT_FILE"
+    load_and_render_safe "$TEMPLATE_DIR" "codex/kernel-pilot-review.md" "$KERNEL_REVIEW_FALLBACK" \
+        "KERNEL_PILOT_KNOWLEDGE_ROOT=$KERNEL_PILOT_KNOWLEDGE_ROOT" \
+        "KERNEL_PILOT_RESEARCH_LEDGER=$KERNEL_PILOT_RESEARCH_LEDGER" >> "$REVIEW_PROMPT_FILE"
 fi
 
 # ========================================
@@ -2087,6 +2109,23 @@ Before executing each task or sub-task, you MUST:
 
 Reference: @$BITLESSON_FILE
 EOF
+fi
+
+if [[ "$KERNEL_PILOT_MODE" == "true" ]]; then
+    KERNEL_CONTEXT_FALLBACK="## KernelPilot Knowledge And Profile Evidence
+
+KernelPilot mode is enabled.
+
+Knowledge root: {{KERNEL_PILOT_KNOWLEDGE_ROOT}}
+Research ledger: {{KERNEL_PILOT_RESEARCH_LEDGER}}
+
+Before choosing optimization directions, read the bundled knowledge, prefer
+code-first sources, use NCU profile evidence for plateaus or regressions, and
+log every source-derived idea with a do-not-reread key."
+    echo "" >> "$NEXT_PROMPT_FILE"
+    load_and_render_safe "$TEMPLATE_DIR" "claude/kernel-pilot-context.md" "$KERNEL_CONTEXT_FALLBACK" \
+        "KERNEL_PILOT_KNOWLEDGE_ROOT=$KERNEL_PILOT_KNOWLEDGE_ROOT" \
+        "KERNEL_PILOT_RESEARCH_LEDGER=$KERNEL_PILOT_RESEARCH_LEDGER" >> "$NEXT_PROMPT_FILE"
 fi
 
 if [[ "$AGENT_TEAMS" == "true" ]]; then

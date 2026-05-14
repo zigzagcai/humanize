@@ -77,7 +77,9 @@ require_codex_hooks_support() {
         die "Codex CLI with native hooks support is required. Install Codex 0.114.0+ first."
     fi
 
-    if ! codex features list 2>/dev/null | grep -qE '^codex_hooks[[:space:]]'; then
+    local features
+    features="$(codex features list 2>/dev/null || true)"
+    if ! grep -qE '^(codex_hooks|hooks)[[:space:]]' <<<"$features"; then
         die "Installed Codex CLI does not expose the codex_hooks feature. Humanize Codex install requires Codex 0.114.0+."
     fi
 }
@@ -176,6 +178,13 @@ enable_feature() {
     local config_dir="$1"
 
     [[ "$ENABLE_FEATURE" == "true" ]] || return 0
+
+    local features
+    features="$(codex features list 2>/dev/null || true)"
+    if grep -qE '^hooks[[:space:]].*[[:space:]]true$' <<<"$features"; then
+        log "hooks feature already enabled in Codex"
+        return 0
+    fi
 
     if CODEX_HOME="$config_dir" codex features enable codex_hooks >/dev/null 2>&1; then
         log "enabled codex_hooks feature in $config_dir/config.toml"

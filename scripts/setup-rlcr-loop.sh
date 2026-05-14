@@ -53,6 +53,18 @@ ASK_CODEX_QUESTION="true"
 AGENT_TEAMS="${DEFAULT_AGENT_TEAMS:-false}"
 BITLESSON_ALLOW_EMPTY_NONE="true"
 PRIVACY_MODE="false"
+KERNEL_PILOT_MODE="${HUMANIZE_KERNEL_PILOT:-false}"
+KERNEL_PILOT_KNOWLEDGE_ROOT="${HUMANIZE_KERNEL_PILOT_KNOWLEDGE_ROOT:-}"
+KERNEL_PILOT_RESEARCH_LEDGER="${HUMANIZE_KERNEL_PILOT_RESEARCH_LEDGER:-docs/kernelpilot-research-ledger.md}"
+
+default_kernel_pilot_knowledge_root() {
+    local candidate="$SCRIPT_DIR/../references/kernel-pilot"
+    if [[ -d "$candidate" ]]; then
+        (cd "$candidate" && pwd)
+    else
+        printf '%s\n' "$candidate"
+    fi
+}
 
 extract_plan_goal_content() {
     local plan_path="$1"
@@ -137,6 +149,11 @@ OPTIONS:
   --require-bitlesson-entry-for-none
                        Require at least one BitLesson entry when action is none
   --privacy            Disable methodology analysis at loop exit (default: analysis enabled)
+  --kernel-pilot       Enable KernelPilot knowledge, NCU profile, and plateau research rules
+  --kernel-pilot-knowledge-root <PATH>
+                       Override KernelPilot bundled knowledge root
+  --kernel-pilot-research-ledger <PATH>
+                       Research ledger path inside the work repo
   -h, --help           Show this help message
 
 DESCRIPTION:
@@ -301,6 +318,26 @@ while [[ $# -gt 0 ]]; do
             PRIVACY_MODE="true"
             shift
             ;;
+        --kernel-pilot)
+            KERNEL_PILOT_MODE="true"
+            shift
+            ;;
+        --kernel-pilot-knowledge-root)
+            if [[ -z "${2:-}" ]]; then
+                echo "Error: --kernel-pilot-knowledge-root requires a path" >&2
+                exit 1
+            fi
+            KERNEL_PILOT_KNOWLEDGE_ROOT="$2"
+            shift 2
+            ;;
+        --kernel-pilot-research-ledger)
+            if [[ -z "${2:-}" ]]; then
+                echo "Error: --kernel-pilot-research-ledger requires a path" >&2
+                exit 1
+            fi
+            KERNEL_PILOT_RESEARCH_LEDGER="$2"
+            shift 2
+            ;;
         -*)
             echo "Unknown option: $1" >&2
             echo "Use --help for usage information" >&2
@@ -322,6 +359,20 @@ done
 # ========================================
 # Validate Prerequisites
 # ========================================
+
+case "$(printf '%s' "$KERNEL_PILOT_MODE" | tr '[:upper:]' '[:lower:]')" in
+    1|yes|true|on) KERNEL_PILOT_MODE="true" ;;
+    *) KERNEL_PILOT_MODE="false" ;;
+esac
+
+if [[ "$KERNEL_PILOT_MODE" == "true" && -z "$KERNEL_PILOT_KNOWLEDGE_ROOT" ]]; then
+    KERNEL_PILOT_KNOWLEDGE_ROOT="$(default_kernel_pilot_knowledge_root)"
+fi
+
+if [[ "$KERNEL_PILOT_KNOWLEDGE_ROOT" == *$'\n'* || "$KERNEL_PILOT_RESEARCH_LEDGER" == *$'\n'* ]]; then
+    echo "Error: KernelPilot paths must not contain newlines" >&2
+    exit 1
+fi
 
 PROJECT_ROOT="$(resolve_project_root)" || {
     echo "Error: Cannot determine humanize project root." >&2
@@ -902,6 +953,9 @@ bitlesson_allow_empty_none: $BITLESSON_ALLOW_EMPTY_NONE
 mainline_stall_count: 0
 last_mainline_verdict: unknown
 drift_status: normal
+kernel_pilot_mode: $KERNEL_PILOT_MODE
+kernel_pilot_knowledge_root: "$KERNEL_PILOT_KNOWLEDGE_ROOT"
+kernel_pilot_research_ledger: "$KERNEL_PILOT_RESEARCH_LEDGER"
 started_at: $(date -u +%Y-%m-%dT%H:%M:%SZ)
 ---
 EOF
@@ -1188,6 +1242,28 @@ Notes: [what changed and why]
 SUMMARY_TMPL_EOF
 }
 
+append_kernel_pilot_context() {
+    local prompt_path="$1"
+
+    [[ "$KERNEL_PILOT_MODE" == "true" ]] || return 0
+
+    local fallback="## KernelPilot Knowledge And Profile Evidence
+
+KernelPilot mode is enabled.
+
+Knowledge root: {{KERNEL_PILOT_KNOWLEDGE_ROOT}}
+Research ledger: {{KERNEL_PILOT_RESEARCH_LEDGER}}
+
+Before choosing optimization directions, read the bundled knowledge, prefer
+code-first sources, use NCU profile evidence for plateaus or regressions, and
+log every source-derived idea with a do-not-reread key."
+
+    echo "" >> "$prompt_path"
+    load_and_render_safe "$TEMPLATE_DIR" "claude/kernel-pilot-context.md" "$fallback" \
+        "KERNEL_PILOT_KNOWLEDGE_ROOT=$KERNEL_PILOT_KNOWLEDGE_ROOT" \
+        "KERNEL_PILOT_RESEARCH_LEDGER=$KERNEL_PILOT_RESEARCH_LEDGER" >> "$prompt_path"
+}
+
 # ========================================
 # Create Initial Prompt
 # ========================================
@@ -1283,6 +1359,7 @@ When you're ready for review, write a brief summary of your changes and try to e
 Write your summary to: @$SUMMARY_PATH
 
 EOF
+    append_kernel_pilot_context "$LOOP_DIR/round-0-prompt.md"
 else
     # Normal mode: create full implementation prompt
 
@@ -1345,6 +1422,8 @@ EOF
 
 # Append plan content directly (avoids command substitution size limits for large files)
 cat "$LOOP_DIR/plan.md" >> "$LOOP_DIR/round-0-prompt.md"
+
+append_kernel_pilot_context "$LOOP_DIR/round-0-prompt.md"
 
 # Append BitLesson Selection section
 cat >> "$LOOP_DIR/round-0-prompt.md" << EOF
@@ -1458,6 +1537,7 @@ Base Branch: $BASE_BRANCH
 Codex Model: $CODEX_MODEL
 Codex Effort: $CODEX_EFFORT
 Codex Timeout: ${CODEX_TIMEOUT}s
+KernelPilot Mode: $KERNEL_PILOT_MODE
 Loop Directory: $LOOP_DIR
 
 Skip-impl mode is active. The implementation phase is skipped.
@@ -1488,6 +1568,7 @@ Codex Timeout: ${CODEX_TIMEOUT}s
 Full Review Round: $FULL_REVIEW_ROUND (Full Alignment Checks at rounds $((FULL_REVIEW_ROUND - 1)), $((2 * FULL_REVIEW_ROUND - 1)), $((3 * FULL_REVIEW_ROUND - 1)), ...)
 Ask User for Codex Questions: $ASK_CODEX_QUESTION
 Agent Teams: $AGENT_TEAMS
+KernelPilot Mode: $KERNEL_PILOT_MODE
 Loop Directory: $LOOP_DIR
 
 The loop is now active. When you try to exit:

@@ -96,6 +96,8 @@ OPTIONS:
   --yolo                 Skip Plan Understanding Quiz and let Claude answer Codex Open
                          Questions directly. Alias for --skip-quiz --claude-answer-codex.
   --skip-quiz            Skip the Plan Understanding Quiz only (without other changes).
+  --kernel-pilot         Enable bundled kernel knowledge, NCU profile evidence,
+                         and plateau research rules.
   -h, --help             Show help message
 ```
 

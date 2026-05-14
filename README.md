@@ -17,6 +17,30 @@ A Claude Code plugin that provides iterative development with independent AI rev
 - **Ralph Loop with Swarm Mode** -- Iterative refinement continues until all acceptance criteria are met. Optionally parallelize with Agent Teams.
 - **Begin with the End in Mind** -- Before the loop starts, Humanize verifies that *you* understand the plan you are about to execute. The human must remain the architect. ([Details](docs/usage.md#begin-with-the-end-in-mind))
 
+## KernelPilot Mode For Codex
+
+This fork adds `humanize-kernel-rlcr`, a single Codex skill for GPU kernel optimization. It combines plan generation, plan refinement, and RLCR startup in one flow, then runs RLCR with bundled KernelPilot knowledge and Nsight Compute profile guidance enabled by default.
+
+KernelPilot mode adds:
+
+- code-first lookup across local kernel knowledge, framework code, tests, benchmarks, and open PRs/issues,
+- bundled Nsight Compute profile evidence guidance for regressions, plateaus, and surprising wins,
+- native CUDA C++ candidate rules for kernel optimization unless the user asks otherwise,
+- attempt, optimization, and research ledgers for preserving source ideas and measured results,
+- plateau expansion: after two consecutive rounds with <1% improvement, read at least 50 new code-first sources before the next kernel edit and avoid rereading already logged sources.
+
+Codex usage:
+
+```text
+Use humanize-kernel-rlcr to optimize the SGLang diffusion fused_norm_scale_shift operator on H100.
+```
+
+Codex install from this fork:
+
+```bash
+tmp_dir="$(mktemp -d)" && git clone --depth 1 https://github.com/BBuf/humanize.git "$tmp_dir/humanize" && "$tmp_dir/humanize/scripts/install-skills-codex.sh"
+```
+
 ## How It Works
 
 <p align="center">
