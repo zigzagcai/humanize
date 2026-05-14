@@ -25,7 +25,7 @@ KernelPilot mode adds:
 
 - code-first lookup across local kernel knowledge, framework code, tests, benchmarks, and open PRs/issues,
 - bundled Nsight Compute profile evidence guidance for regressions, plateaus, and surprising wins,
-- native CUDA C++ candidate rules for kernel optimization unless the user asks otherwise,
+- a hard naive CUDA implementation rule: candidates must be hand-written `.cu` / `.cuh` kernels, not Triton, CuTe DSL, CUTLASS, or framework DSL implementations,
 - attempt, optimization, and research ledgers for preserving source ideas and measured results,
 - plateau expansion: after two consecutive rounds with <1% improvement, read at least 50 new code-first sources before the next kernel edit and avoid rereading already logged sources.
 

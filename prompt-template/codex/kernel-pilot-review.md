@@ -14,11 +14,14 @@ During review, verify:
 - Research expansion reads at least 50 new code-first sources before prose
   sources, and does not reread already logged sources unless they changed or
   support a materially different hypothesis.
-- Native CUDA C++ candidate rules are respected unless the user explicitly
-  requested a different implementation language.
+- Candidate implementations are naive, hand-written CUDA C++ kernels in
+  `.cu` / `.cuh`. Triton, CuTe DSL, CUTLASS, ThunderKittens, torch.compile,
+  library dispatch, or framework DSLs are not acceptable candidate
+  implementations in KernelPilot mode.
 - NCU profile evidence is captured and interpreted via the bundled
   `profile-evidence.md` guidance when a result regresses, plateaus, or looks
   surprisingly fast.
 
-If any required ledger or plateau-research rule is missing, classify it as a
-Mainline Gap unless the plan explicitly excludes kernel optimization tracking.
+If any required ledger, plateau-research rule, or naive-CUDA implementation rule
+is missing or violated, classify it as a Mainline Gap unless the plan explicitly
+excludes kernel optimization tracking.

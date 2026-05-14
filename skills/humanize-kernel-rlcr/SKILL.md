@@ -45,7 +45,7 @@ The plan must include:
 - a clear target kernel or operator
 - target hardware and source framework repo
 - correctness tests and benchmark requirements
-- native CUDA C++ candidate-source rule
+- hard naive CUDA kernel implementation rule
 - standalone repo requirement when optimizing framework kernels
 - attempt ledger and optimization ledger requirements
 - Nsight Compute profile evidence requirements
@@ -94,10 +94,22 @@ KernelPilot mode adds these defaults to RLCR:
 - prefer code, tests, benchmarks, and open PRs/issues before prose sources
 - use Nsight Compute profile evidence for regressions, plateaus, and surprising wins
 - keep framework source repos read-only unless explicitly told otherwise
-- use native CUDA C++ (`.cu` / `.cuh`) candidates unless the user explicitly
-  asks for another implementation language
+- implement candidate kernels as naive, hand-written CUDA C++ (`.cu` / `.cuh`)
+  kernels only; do not use Triton, CuTe DSL, CUTLASS, ThunderKittens,
+  torch.compile, library dispatch, or framework DSLs as candidate
+  implementations
 - create standalone optimization repos for framework kernels unless the user
   explicitly asks for an in-place framework patch
+
+## Hard Implementation Constraint
+
+KernelPilot mode is for naive CUDA kernel work. Baselines and prior art may come
+from Python, Triton, CuTe DSL, CUTLASS, framework kernels, papers, blogs, or PRs,
+but every implemented candidate must be a plain hand-written CUDA C++ kernel in
+`.cu` / `.cuh` plus the minimal binding and benchmark code needed to test it.
+
+If a task cannot be represented as a naive CUDA kernel candidate, stop and report
+the mismatch instead of switching implementation languages.
 
 ## Plateau Rule
 

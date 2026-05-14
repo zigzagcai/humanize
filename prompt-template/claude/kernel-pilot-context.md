@@ -19,8 +19,13 @@ Kernel rules:
 
 - Prefer code, tests, benchmarks, open PRs, and issues before blogs or articles.
 - Treat external kernels as prior art; do not copy tuned kernel bodies.
-- Candidate kernels default to native CUDA C++ (`.cu` / `.cuh`) unless the user
-  explicitly asks for another language.
+- Candidate implementations must be naive, hand-written CUDA C++ kernels in
+  `.cu` / `.cuh`.
+- Do not use Triton, CuTe DSL, CUTLASS, ThunderKittens, torch.compile, library
+  dispatch, or framework DSLs as candidate implementations. These sources may
+  only be used as baseline behavior, benchmark references, or prior art.
+- If the requested operator cannot be represented as a naive CUDA kernel
+  candidate, stop and report that mismatch instead of changing languages.
 - Keep source framework repos read-only unless the user explicitly asks for an
   in-place patch.
 - For framework kernels, create or use a fresh standalone optimization repo with
