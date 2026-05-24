@@ -93,6 +93,7 @@ Pass these through `setup-rlcr-loop.sh`:
 | `--agent-teams` | Enable agent teams mode | false |
 | `--yolo` | Skip quiz and enable --claude-answer-codex | false |
 | `--skip-quiz` | Skip Plan Understanding Quiz (implicit in skill mode) | false |
+| `--strict-success` | Continue past max-iteration and stagnation STOP gates until all ACs are met | false |
 
 Review phase `codex review` runs with `gpt-5.5:high`.
 
